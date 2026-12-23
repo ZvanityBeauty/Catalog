@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zvanity · لوحة التحكم</title>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--berry:#a8265f;--blush:#fdf0f5;--line:#f1e4ea;--muted:#7a6470}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#faf6f8;color:#2b1a22}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,#a8265f,#e0679b);color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+header b{font-size:18px}main{max-width:900px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:17px;color:var(--berry)}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #e5d3dc;border-radius:10px;font:inherit;background:#fff}
+textarea{min-height:70px}
+button{font:inherit;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;background:var(--berry);color:#fff;font-weight:600}
+button.ghost{background:var(--blush);color:var(--berry)}button.red{background:#c0392b}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}.tabs .on{background:var(--berry);color:#fff}.tabs button:not(.on){background:#fff;color:var(--berry);border:1px solid var(--line)}
+.plist{display:grid;gap:8px}.pi{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+.pi img{width:54px;height:54px;object-fit:contain;border-radius:8px;background:#f7f2f4}.pi .t{flex:1;min-width:0}.pi .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pi small{color:var(--muted)}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#e8f7ee;color:#1e7a45}.tag.pre{background:#fff4dc;color:#8a6100}.tag.out,.tag.del{background:#eee;color:#666}
+.opt{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:6px}
+#preview{max-width:140px;max-height:140px;border-radius:10px;background:#f7f2f4;display:block;margin-top:6px}
+.msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#2b1a22;color:#fff;padding:10px 16px;border-radius:12px;display:none;z-index:9}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><b>Zvanity 🎀 لوحة التحكم</b><button class="ghost hide" id="out">خروج</button></header>
+<main>
+  <div class="card" id="loginBox">
+    <h2>تسجيل الدخول</h2>
+    <label>الإيميل</label><input id="em" type="email" autocomplete="username">
+    <label>الباسورد</label><input id="pw" type="password" autocomplete="current-password">
+    <div class="row" style="margin-top:12px"><button id="login">دخول</button></div>
+    <p id="cfgWarn" class="hide" style="color:#c0392b">ملف config.js لسه فيه YOUR-PROJECT. حطي بيانات Supabase الأول.</p>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="tabs"><button id="tP" class="on">🛍️ المنتجات</button><button id="tC">📂 الأقسام</button></div>
+
+    <section id="secP">
+      <div class="row" style="margin-bottom:10px">
+        <input id="q" placeholder="🔍 دوري على منتج">
+        <select id="fc"><option value="">كل الأقسام</option></select>
+        <button id="newP" style="flex:0 0 auto">+ منتج جديد</button>
+      </div>
+      <div class="card hide" id="form">
+        <h2 id="fTitle">منتج جديد</h2>
+        <div class="row">
+          <div><label>الكود (إنجليزي من غير مسافات)</label><input id="f_id" placeholder="anuaaz"></div>
+          <div><label>القسم</label><select id="f_cat"></select></div>
+        </div>
+        <div class="row">
+          <div><label>البراند</label><input id="f_brand"></div>
+          <div><label>اسم المنتج</label><input id="f_name"></div>
+        </div>
+        <label>الوصف القصير (كل سطر نقطة)</label><textarea id="f_desc"></textarea>
+        <label>التفاصيل تحت "اقرئي التفاصيل" (كل سطر نقطة، اختياري)</label><textarea id="f_more"></textarea>
+        <label>الأحجام والأسعار (الحجم، السعر، السعر القديم اختياري)</label>
+        <div id="opts"></div><button class="ghost" id="addOpt" type="button">+ حجم تاني</button>
+        <div class="row">
+          <div><label>الحالة</label><select id="f_status"><option value="stock">متاح</option><option value="pre">بالطلب</option><option value="out">Out of stock</option><option value="del">مخفي</option></select></div>
+          <div><label>الترتيب (رقم أصغر = يظهر الأول)</label><input id="f_sort" type="number" value="0"></div>
+        </div>
+        <label>صورة المنتج</label><input id="f_file" type="file" accept="image/*">
+        <input id="f_img" placeholder="أو لينك الصورة" style="margin-top:6px"><img id="preview" alt="">
+        <div class="row" style="margin-top:14px">
+          <button id="save">💾 حفظ</button><button class="ghost" id="cancel">إلغاء</button><button class="red hide" id="del">🗑️ مسح</button>
+        </div>
+      </div>
+      <div class="plist" id="plist"></div>
+    </section>
+
+    <section id="secC" class="hide">
+      <div class="card">
+        <h2>قسم جديد / تعديل</h2>
+        <div class="row">
+          <div><label>الكود (إنجليزي)</label><input id="c_id" placeholder="body"></div>
+          <div><label>الاسم (ممكن إيموجي)</label><input id="c_name" placeholder="🛁 العناية بالجسم"></div>
+          <div><label>الترتيب</label><input id="c_sort" type="number" value="0"></div>
+        </div>
+        <div class="row" style="margin-top:10px"><button id="c_save">💾 حفظ القسم</button></div>
+      </div>
+      <div class="plist" id="clist"></div>
+    </section>
+  </div>
+</main>
+<div class="msg" id="msg"></div>
+<script>
+const C=window.ZV_SB||{};const $=id=>document.getElementById(id);
+const toast=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',2600)};
+if(!C.url||C.url.includes('YOUR-')){$('cfgWarn').classList.remove('hide');}
+const sb=window.supabase.createClient(C.url||'https://x.supabase.co',C.key||'x');
+let CATS=[],PRODS=[],editing=null;
+const ST={stock:'متاح',pre:'بالطلب',out:'Out of stock',del:'مخفي'};
+
+async function boot(){const {data:{session}}=await sb.auth.getSession();show(!!session);if(session)load()}
+function show(on){$('loginBox').classList.toggle('hide',on);$('app').classList.toggle('hide',!on);$('out').classList.toggle('hide',!on)}
+$('login').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});if(error)return toast('❌ '+error.message);show(true);load()};
+$('out').onclick=async()=>{await sb.auth.signOut();show(false)};
+
+async function load(){
+  const c=await sb.from('categories').select('*').order('sort');const p=await sb.from('products').select('*').order('sort');
+  if(c.error||p.error)return toast('❌ '+(c.error||p.error).message);
+  CATS=c.data;PRODS=p.data;
+  const o=CATS.map(k=>`<option value="${k.id}">${esc(k.name)}</option>`).join('');
+  $('f_cat').innerHTML=o;$('fc').innerHTML='<option value="">كل الأقسام</option>'+o;renderP();renderC();
+}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const imgUrl=u=>!u?'':/^https?:|^data:/.test(u)?u:u.split('#')[0]; // relative img/... works on GitHub
+
+function renderP(){
+  const q=$('q').value.trim().toLowerCase(),fc=$('fc').value;
+  $('plist').innerHTML=PRODS.filter(p=>(!fc||p.cat===fc)&&(!q||(p.brand+' '+p.name+' '+p.id).toLowerCase().includes(q))).map(p=>{
+    const op=(p.opts||[])[0]||{};return `<div class="pi"><img src="${esc(imgUrl(p.img))}" alt=""><div class="t"><b>${esc(p.brand)} · ${esc(p.name)}</b><small>${op.p?op.p+' ج':''}${op.o?' بدل '+op.o:''} · ${esc((CATS.find(c=>c.id===p.cat)||{}).name||p.cat)}</small></div><span class="tag ${p.status}">${ST[p.status]}</span><button class="ghost" data-e="${esc(p.id)}">تعديل</button></div>`}).join('')||'<p>مفيش منتجات.</p>';
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>openForm(PRODS.find(p=>p.id===b.dataset.e)));
+}
+$('q').oninput=renderP;$('fc').onchange=renderP;
+
+function optRow(o={}){const d=document.createElement('div');d.className='opt';d.innerHTML=`<input placeholder="الحجم: 30 مل" value="${esc(o.l||'')}"><input type="number" placeholder="السعر" value="${o.p??''}"><input type="number" placeholder="بدل" value="${o.o??''}"><button class="ghost" type="button">✕</button>`;d.querySelector('button').onclick=()=>d.remove();$('opts').appendChild(d)}
+$('addOpt').onclick=()=>optRow();
+function openForm(p){
+  editing=p||null;$('form').classList.remove('hide');$('fTitle').textContent=p?'تعديل: '+p.name:'منتج جديد';
+  $('f_id').value=p?.id||'';$('f_id').disabled=!!p;$('f_cat').value=p?.cat||CATS[0]?.id||'';
+  $('f_brand').value=p?.brand||'';$('f_name').value=p?.name||'';$('f_desc').value=p?.description||'';$('f_more').value=(p?.details||[]).join('\n');
+  $('f_status').value=p?.status||'stock';$('f_sort').value=p?.sort??(PRODS.length*10);$('f_img').value=p?.img||'';$('f_file').value='';
+  $('preview').src=imgUrl(p?.img||'');$('opts').innerHTML='';(p?.opts?.length?p.opts:[{l:'قطعة'}]).forEach(optRow);
+  $('del').classList.toggle('hide',!p);$('form').scrollIntoView({behavior:'smooth'});
+}
+$('newP').onclick=()=>openForm(null);$('cancel').onclick=()=>$('form').classList.add('hide');
+$('f_file').onchange=()=>{const f=$('f_file').files[0];if(f)$('preview').src=URL.createObjectURL(f)};
+$('f_img').oninput=()=>$('preview').src=imgUrl($('f_img').value);
+
+$('save').onclick=async()=>{
+  const id=$('f_id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');if(!id)return toast('اكتبي كود المنتج');
+  if(!$('f_name').value.trim())return toast('اكتبي اسم المنتج');
+  const opts=[...$('opts').children].map(d=>{const i=d.querySelectorAll('input');const o={l:i[0].value.trim()||'قطعة',p:+i[1].value};if(i[2].value)o.o=+i[2].value;return o}).filter(o=>o.p>0);
+  if(!opts.length)return toast('حطي سعر واحد على الأقل');
+  $('save').disabled=true;$('save').textContent='⏳ بيحفظ...';
+  try{
+    let img=$('f_img').value.trim();const f=$('f_file').files[0];
+    if(f){const path=id+'-'+Date.now()+'.'+(f.name.split('.').pop()||'jpg').toLowerCase();
+      const up=await sb.storage.from('products').upload(path,f,{upsert:true,contentType:f.type});if(up.error)throw up.error;
+      img=sb.storage.from('products').getPublicUrl(path).data.publicUrl;}
+    const row={id,cat:$('f_cat').value,brand:$('f_brand').value.trim(),name:$('f_name').value.trim(),description:$('f_desc').value.trim(),
+      details:$('f_more').value.split('\n').map(s=>s.trim()).filter(Boolean),img,opts,status:$('f_status').value,sort:+$('f_sort').value||0,updated_at:new Date().toISOString()};
+    const r=await sb.from('products').upsert(row);if(r.error)throw r.error;
+    toast('✅ اتحفظ');$('form').classList.add('hide');await load();
+  }catch(e){toast('❌ '+(e.message||e))}
+  $('save').disabled=false;$('save').textContent='💾 حفظ';
+};
+$('del').onclick=async()=>{if(!editing||!confirm('تمسحي '+editing.name+'؟ (لو عاوزة تخفيه بس اختاري الحالة "مخفي")'))return;
+  const r=await sb.from('products').delete().eq('id',editing.id);if(r.error)return toast('❌ '+r.error.message);toast('🗑️ اتمسح');$('form').classList.add('hide');load()};
+
+function renderC(){$('clist').innerHTML=CATS.map(c=>`<div class="pi"><div class="t"><b>${esc(c.name)}</b><small>${esc(c.id)} · ترتيب ${c.sort} · ${PRODS.filter(p=>p.cat===c.id).length} منتج</small></div><button class="ghost" data-c="${esc(c.id)}">تعديل</button><button class="red" data-d="${esc(c.id)}">مسح</button></div>`).join('');
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const c=CATS.find(x=>x.id===b.dataset.c);$('c_id').value=c.id;$('c_name').value=c.name;$('c_sort').value=c.sort;scrollTo(0,0)});
+  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const n=PRODS.filter(p=>p.cat===b.dataset.d).length;if(n)return toast('القسم فيه '+n+' منتج، انقليهم الأول');if(!confirm('تمسحي القسم؟'))return;const r=await sb.from('categories').delete().eq('id',b.dataset.d);if(r.error)return toast('❌ '+r.error.message);load()});}
+$('c_save').onclick=async()=>{const id=$('c_id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');if(!id||!$('c_name').value.trim())return toast('اكتبي الكود والاسم');
+  const r=await sb.from('categories').upsert({id,name:$('c_name').value.trim(),sort:+$('c_sort').value||0});if(r.error)return toast('❌ '+r.error.message);toast('✅ القسم اتحفظ');$('c_id').value='';$('c_name').value='';load()};
+$('tP').onclick=()=>{$('tP').className='on';$('tC').className='';$('secP').classList.remove('hide');$('secC').classList.add('hide')};
+$('tC').onclick=()=>{$('tC').className='on';$('tP').className='';$('secC').classList.remove('hide');$('secP').classList.add('hide')};
+boot();
+</script>
+</body>
+</html>
